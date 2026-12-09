@@ -105,31 +105,8 @@ async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> b
     # Set up platforms
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
-    # at least we want to log if somebody updated the config entry...
-    config_entry.async_on_unload(config_entry.add_update_listener(entry_update_listener))
-
     _LOGGER.info(f"async_setup_entry(): Bosch eBike integration setup complete for {coordinator.bin}")
     return True
-
-
-async def entry_update_listener(hass: HomeAssistant, config_entry: ConfigEntry) -> None:
-    _LOGGER.debug(f"entry_update_listener(): called for entry: {config_entry.entry_id}")
-
-    # # Get the last known token from our data store
-    # the_entry_data = hass.data[DOMAIN].get(config_entry.entry_id, {})
-    # last_token = the_entry_data.get(LAST_TOKEN_KEY, None)
-    #
-    # # Get the current token from the config entry
-    # current_access_token = config_entry.data.get(OAUTH_TOKEN_KEY, {}).get(OAUTH_ACCESS_TOKEN_KEY, None)
-    #
-    # # If the token has changed, update our store and skip the reload
-    # if current_access_token != last_token:
-    #     _LOGGER.debug(f"entry_update_listener(): only 'access token' was updated, skipping reload.")
-    #     the_entry_data[LAST_TOKEN_KEY] = current_access_token
-    #     return
-
-    # only on 'none' access_token updates, reload the config_entry...
-    # await hass.config_entries.async_reload(config_entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
