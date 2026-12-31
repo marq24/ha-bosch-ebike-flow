@@ -12,6 +12,7 @@ from homeassistant.const import Platform, CONF_ACCESS_TOKEN, CONF_SCAN_INTERVAL
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady, ConfigEntryAuthFailed
 from homeassistant.helpers.config_entry_oauth2_flow import OAuth2Session, LocalOAuth2Implementation
+from homeassistant.helpers.device_registry import DeviceEntry
 from homeassistant.helpers.entity import EntityDescription
 from homeassistant.helpers.storage import STORAGE_DIR
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
@@ -142,6 +143,18 @@ async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
             _LOGGER.debug("async_reload_entry(): call to 'async_setup_entry' returned True")
     _LOGGER.debug("async_reload_entry(): finished")
 
+
+async def async_remove_config_entry_device(hass: HomeAssistant, config_entry: ConfigEntry, device_entry: DeviceEntry) -> bool:
+    coordinator = hass.data[DOMAIN][config_entry.entry_id]
+    # Only handle devices belonging to this integration/config entry
+    if hasattr(device_entry, "config_entry_id") and config_entry.entry_id != device_entry.config_entry_id:
+        return False
+
+    if not any(identifier[0] == DOMAIN for identifier in device_entry.identifiers):
+        return False
+
+    # Allow removing dynamic child devices like vehicles/loadpoints.
+    return coordinator is not None
 
 class BoschEBikeDataUpdateCoordinator(DataUpdateCoordinator):
     """Class to manage to fetch Bosch eBike data from the API."""
