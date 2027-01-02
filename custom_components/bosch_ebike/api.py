@@ -258,11 +258,14 @@ class BoschEBikeAIOAPI:
 
 class BoschEBikeOAuthAPI:
     """API client for Bosch eBike Flow."""
-    def __init__(self, bin: str, oauth_session: OAuth2Session, log_storage_path: Path | None = None) -> None:
+    def __init__(self, bin: str, oauth_session: OAuth2Session, log_storage_path: Path | None = None, bike_id = None) -> None:
         """Initialize the API client."""
         self._bin = bin
         self._oauth_session = oauth_session
         self._dump_storage_path = log_storage_path
+        self.api_response_data: dict = {}
+        # only required to redact requests in diagnostic logging...
+        self._secrets = tuple(s for s in (self._bin, bike_id) if s)
 
     async def _oauth_api_request(self, log_type: str, method: str, endpoint: str, base: str = PROFILE_API_BASE_URL, **kwargs: Any) -> dict[str, Any]:
         url = f"{base}{endpoint}"
@@ -277,13 +280,7 @@ class BoschEBikeOAuthAPI:
                         response_data = await res.json()
                         if response_data is not None:
                             _LOGGER.debug(f"_oauth_api_request_{method}(): {len(response_data)} - {response_data.keys() if response_data is not None else 'None'}")
-
-                            if self._dump_storage_path is not None:
-                                try:
-                                    await asyncio.get_running_loop().run_in_executor(None, lambda: self.__dump_data(log_type, response_data))
-                                except BaseException as e:
-                                    _LOGGER.debug(f"_oauth_api_request_{method}(): Error while dumping {log_type} data to file: {type(e).__name__} - {e}")
-
+                            await self._local_logging(method, res, log_type, response_data)
                         else:
                             _LOGGER.debug(f"_oauth_api_request_{method}(): No data received!")
 
@@ -565,6 +562,30 @@ class BoschEBikeOAuthAPI:
             _LOGGER.warning(f"get_bike_pass(): getting bike pass data caused {type(err).__name__} - {err}")
 
         return None
+
+    async def _local_logging(self, method, response, a_type, data):
+        # for the HA diagnostic function we keep always the latest content of the API in memory
+        if a_type not in self.api_response_data:
+            self.api_response_data[a_type] = []
+
+        data_list = self.api_response_data.get(a_type)
+        if len(data_list) > 10:
+            data_list.pop(0)
+
+        req_txt = f"{response.request_info.url}" if response is not None and hasattr(response, "request_info") else "UNKNOWN"
+        for a_secret in self._secrets:
+            req_txt = req_txt.replace(a_secret, "[**REDACTED**]")
+
+        data_list.append({"ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+                          "request": f"{method} {req_txt}",
+                          "response": data})
+
+        # now to finally the optional logging to the file-system...
+        if self._dump_storage_path is not None:
+            try:
+                await asyncio.get_running_loop().run_in_executor(None, lambda: self.__dump_data(a_type, data))
+            except BaseException as e:
+                _LOGGER.debug(f"_oauth_api_request_{method}() - _local_logging: Error while dumping {a_type} data to file: {type(e).__name__} - {e}")
 
 
     def __dump_data(self, log_type: str, data: dict):

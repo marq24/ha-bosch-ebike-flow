@@ -21,6 +21,9 @@ TO_REDACT = {
     "frame",
     "frameNumber",
     "serialNumber",
+    "polyline",
+    "bikeId",
+    "title",
 }
 
 
@@ -42,4 +45,5 @@ async def async_get_config_entry_diagnostics(
             "update_interval": str(coordinator.update_interval),
             "data": async_redact_data(coordinator.data, TO_REDACT) if coordinator.data else None,
         },
+        "api_trace": async_redact_data(coordinator.api.api_response_data, TO_REDACT) if coordinator.api else None
     }

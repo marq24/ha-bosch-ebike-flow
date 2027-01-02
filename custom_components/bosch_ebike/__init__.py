@@ -194,7 +194,8 @@ class BoschEBikeDataUpdateCoordinator(DataUpdateCoordinator):
         self.api = BoschEBikeOAuthAPI(
             bin=self._bin,
             oauth_session=OAuth2Session(hass, config_entry, implementation),
-            log_storage_path=_log_storage_path
+            log_storage_path=_log_storage_path,
+            bike_id=self.bike_id
         )
 
         self.has_flow_subscription = False
